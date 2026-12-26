@@ -1,6 +1,6 @@
 # Zepto catalogue scan: one runner reads every subcategory of the stores that deliver to our PIN, signed in
 # (a signed-in Zepto web session lists whole subcategories; logged out it stops at 32 products each).
-# Manual runs only for now (Actions -> Zepto scan -> Run workflow).
+# Every two hours at :10 IST. Manual runs can still select subcategories.
 #
 # Repo settings needed (Settings -> Secrets and variables -> Actions):
 #   Secrets:   IM_PINCODE (shared with Instamart), ZP_SESSION (the Zepto login: on your PC run
@@ -11,6 +11,8 @@
 name: Zepto scan
 
 on:
+  schedule:
+    - cron: "40 1-23/2 * * *"
   workflow_dispatch:
     inputs:
       only:
