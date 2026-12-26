@@ -1131,12 +1131,7 @@ def run_once(db: sqlite3.Connection, store: AmazonNow | None = None, send=send_t
         db.commit()
         slog.info("az_dry_run_marks_cleared", products=n)
     is_seeded = seeded(db)
-    # a first pass that would send records prices silently (no flood of old deals); a log-mode run never sends,
-    # so it lists every alert it would send instead: that is the dry run
-    silent = not is_seeded and MODE == "send"
-    if silent:
-        slog.info("az_silent_pass", why="first whole pass records deals without sending")
-    elif MODE != "send":
+    if MODE != "send":
         slog.info("az_dry_run", why="alerts are listed in the log as az_deal, nothing is sent")
 
     try:
@@ -1189,7 +1184,7 @@ def run_once(db: sqlite3.Connection, store: AmazonNow | None = None, send=send_t
             if note_near_miss(db, item, now):
                 near["new"] += 1
                 near_cats[bar_source(item)[2]] += 1
-    raw, label, places, cst = crawl(store, seeds, expand=not only, on_category=None if silent else on_category,
+    raw, label, places, cst = crawl(store, seeds, expand=not only, on_category=on_category,
                                      until=until, usual=usual)
     stats.update({k: v for k, v in cst.items() if k != "blocked"})
     store.label, store.places, store.sent_now = label, places, sent_now  # for quick_checks
@@ -1203,18 +1198,13 @@ def run_once(db: sqlite3.Connection, store: AmazonNow | None = None, send=send_t
         stats["items"] += 1
         stats["in_stock"] += not item["outOfStock"]
         load_history(db, item)
-        if silent:
-            record(db, item, now)
-            update_history(db, item, now)
-            mark_alerted(db, item, now)
-            continue
         if asin not in sent_now:  # a last check with every category known (also retries a send that failed)
             alert(item, now)
         if not only:
             near_miss(item, now)
         record(db, item, now)
         update_history(db, item, now)
-    if EXTRA_ON and not only and not silent and stats["items"] and not cst["blocked"] and not cst.get("incomplete"):
+    if EXTRA_ON and not only and stats["items"] and not cst["blocked"] and not cst.get("incomplete"):
         db.commit()
         row = db.execute("SELECT v FROM meta WHERE k='search_part'").fetchone()
         part, extra = int(row[0]) if row else 0, set()
@@ -1245,7 +1235,7 @@ def run_once(db: sqlite3.Connection, store: AmazonNow | None = None, send=send_t
     prune_history(db, now)
     db.execute("DELETE FROM near_miss WHERE last_ts < ?", (now - NEAR_DAYS * 86400,))
     db.commit()
-    if not silent and not only:
+    if not only:
         slog.info("az_near_miss_summary", new=near["new"], in_stock_now=near["seen"], within_pct=NEAR_PCT,
                   by_category=",".join(f"{c}:{n}" for c, n in near_cats.most_common(12)) or "none")
 

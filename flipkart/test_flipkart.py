@@ -283,7 +283,7 @@ class RulesAndFlowTests(unittest.TestCase):
             self.assertIsNone(row[0])
             db.close()
 
-    def test_silent_seed_marks_only_in_stock_deals(self):
+    def test_first_pass_sends_only_in_stock_deals(self):
         class FakeClient:
             def __init__(self):
                 self.requests = self.throttled = 0
@@ -306,8 +306,8 @@ class RulesAndFlowTests(unittest.TestCase):
                  mock.patch.object(flipkart, "SOURCES", [{"name": "Ghee", "uri": "/ghee"}]), \
                  mock.patch.object(flipkart, "DISCOVER_SUBS", False):
                 st = flipkart.run_once(db, client_factory=FakeClient, send=lambda t: (sent.append(t), True)[1])
-            self.assertEqual(sent, [])
-            self.assertEqual(st["silent"], 1)
+            self.assertEqual(len(sent), 1)
+            self.assertEqual(st["silent"], 0)
             self.assertTrue(flipkart.seeded(db))
             rows = dict(db.execute("SELECT id, alerted_price FROM items").fetchall())
             self.assertEqual(rows["pid_IN_DEAL"], 100.0)

@@ -1310,10 +1310,7 @@ def run_once(db: sqlite3.Connection, client_factory=None, send=send_telegram,
         sources = [s for s in sources if any(w in s["name"].lower() for w in want)]
 
     is_seeded = seeded(db)
-    silent = not is_seeded and MODE == "send"
-    if silent:
-        slog.info("fk_silent_pass", why="first live pass records current deals without sending")
-    elif MODE != "send":
+    if MODE != "send":
         slog.info("fk_dry_run", why="alerts are listed as fk_deal; nothing is sent, marked, or seeded")
 
     prune_history(db, t0)
@@ -1335,8 +1332,8 @@ def run_once(db: sqlite3.Connection, client_factory=None, send=send_telegram,
             kind = device_kind(it, db)
             reason, usual = device_alert(db, it, now) if kind else ("", 0.0)
             alert = bool(reason) if kind else should_alert(db, it)
-            history = history_line(db, it["id"], now, it["price"]) if (alert and not silent) else ""
-            if reason and not silent:
+            history = history_line(db, it["id"], now, it["price"]) if alert else ""
+            if reason:
                 # sent before the new price is stored: if Telegram fails, the next scan sees the same change again
                 cat_deals += 1
                 stats["deals"] += 1
@@ -1359,10 +1356,7 @@ def run_once(db: sqlite3.Connection, client_factory=None, send=send_telegram,
                     slog.info("fk_near_miss", pct=it["discount"], need=need, rule=rule,
                               price=it["price"], mrp=it["mrp"], cat=ck, sub=it.get("sub", ""),
                               title=it["name"][:80], url=it["url"])
-            if alert and silent:
-                stats["silent"] += 1
-                mark_alerted(db, it, now)
-            elif reason:  # a device, sent above
+            if reason:
                 if MODE == "send":
                     mark_alerted(db, it, now)
             elif alert:

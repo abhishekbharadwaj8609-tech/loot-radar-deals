@@ -834,12 +834,7 @@ def run_once(db: sqlite3.Connection, browser: ZeptoBrowser | None = None, send=s
             db.execute("INSERT OR REPLACE INTO meta VALUES ('login_warned', ?)", (str(time.time()),))
             db.commit()
     is_seeded = seeded(db)
-    # a first pass that would send records prices silently (no flood of old deals); a log-mode run never sends,
-    # so it lists every alert it would send instead: that is the dry run
-    silent = not is_seeded and MODE == "send"
-    if silent:
-        slog.info("zp_silent_pass", why="first whole pass records deals without sending")
-    elif MODE != "send":
+    if MODE != "send":
         slog.info("zp_dry_run", why="alerts are listed in the log as zp_deal, nothing is sent")
 
     prune_history(db, t0)
@@ -857,12 +852,6 @@ def run_once(db: sqlite3.Connection, browser: ZeptoBrowser | None = None, send=s
             p["cat"], p["sub"] = cat, sub
             stats["items"] += 1
             now = time.time()
-            if silent:
-                record(db, p, now)
-                if not p.get("outOfStock"):
-                    record_price(db, p["id"], p["price"], now)
-                mark_alerted(db, p, now)
-                continue
             alert = should_alert(db, p)
             history = history_line(db, p["id"], now, p["price"]) if alert else ""
             record(db, p, now)
@@ -874,7 +863,8 @@ def run_once(db: sqlite3.Connection, browser: ZeptoBrowser | None = None, send=s
                 slog.info("zp_deal", pct=p["discount"], need=needed_pct(p), price=p["price"], mrp=p["mrp"],
                           cat=p["cat"], brand=p.get("brand", ""), title=p["name"][:80], history=history, url=p["url"])
                 if send(message(p, history)):
-                    mark_alerted(db, p, now)
+                    if MODE == "send":
+                        mark_alerted(db, p, now)
                     stats["sent"] += 1
                 else:
                     stats["errors"] += 1
@@ -934,7 +924,7 @@ def run_once(db: sqlite3.Connection, browser: ZeptoBrowser | None = None, send=s
         db.commit()
 
     ok = not stats.get("rate_limited") and stats["subcategories"] and stats["subs_failed"] + stats["subs_not_ours"] <= max(5, len(subs) // 10)
-    if not is_seeded and ok and not only:
+    if not is_seeded and ok and not only and MODE == "send":
         db.execute("INSERT OR REPLACE INTO meta VALUES ('seeded', ?)", (str(int(t0)),))
         db.commit()
         slog.info("zp_seeded", items=stats["items"])

@@ -351,7 +351,7 @@ def item(spin, price, mrp, cat="Fashion", sub="T- Shirt", thr=89, name=None, ins
 
 
 class WholeRun(unittest.TestCase):
-    """run_once with a fake fetch: silent first pass, sending, repeats, failed sends, cut passes."""
+    """run_once with a fake fetch: first pass, sending, repeats, failed sends, cut passes."""
 
     def setUp(self):
         self.db = instamart.db_open(os.path.join(tempfile.mkdtemp(), "a.db"))
@@ -376,12 +376,12 @@ class WholeRun(unittest.TestCase):
     def seed(self):
         self.db.execute("INSERT INTO meta VALUES ('seeded', '1')")
 
-    def test_first_pass_silent_then_seeded(self):
+    def test_first_pass_sends_then_deduplicates(self):
         st = self.run_with([item("A", 5, 100)])
-        self.assertEqual((self.sent, st["silent"]), ([], 1))
+        self.assertEqual((len(self.sent), st["silent"]), (1, 0))
         self.assertTrue(instamart.seeded(self.db))
         self.run_with([item("A", 5, 100)])
-        self.assertEqual(self.sent, [])  # recorded as alerted during the silent pass
+        self.assertEqual(len(self.sent), 1)
 
     def test_cut_first_pass_stays_unseeded(self):
         st = self.run_with([item("A", 5, 100)], raise_=instamart.Throttled("x"))

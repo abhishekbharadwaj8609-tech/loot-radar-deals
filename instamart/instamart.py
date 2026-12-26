@@ -708,8 +708,7 @@ def history_line(db: sqlite3.Connection, spin: str, now: float, current: float, 
 
 
 def seeded(db: sqlite3.Connection) -> bool:
-    """True once one whole pass has finished. 15 Dec 2026 (user: "Go with 60%, first pass silent"): until then deals
-    are recorded as already alerted without sending, so only deals that appear (or fall 5%+ further) later are sent."""
+    """True after a completed pass."""
     return db.execute("SELECT 1 FROM meta WHERE k='seeded'").fetchone() is not None
 
 
@@ -882,9 +881,7 @@ def run_once(db: sqlite3.Connection, client: Client | None = None, send=send_tel
     sid = store_id()
     client = client or Client()
     n = {"alerts": 0, "sent": 0, "silent": 0}
-    silent = not seeded(db)
-    if silent:
-        slog.info("im_silent_pass", why="first whole pass records deals without sending")
+    first_pass = not seeded(db)
 
     last_cat = [None]
     seen: set = set()
@@ -904,7 +901,7 @@ def run_once(db: sqlite3.Connection, client: Client | None = None, send=send_tel
         now = time.time()
         kind = device_kind(it, db)
         if kind:
-            reason, usual = ("", 0.0) if silent else device_alert(db, it, now)
+            reason, usual = device_alert(db, it, now)
             history = history_line(db, it["spin"], now, it["price"]) if reason else ""
             if reason:
                 n["alerts"] += 1
@@ -924,15 +921,11 @@ def run_once(db: sqlite3.Connection, client: Client | None = None, send=send_tel
                 db.commit()
             return
         alert = should_alert(db, it)
-        history = history_line(db, it["spin"], now, it["price"]) if alert and not silent else ""
+        history = history_line(db, it["spin"], now, it["price"]) if alert else ""
         record(db, it, t0)
         if it["in"]:
             record_price(db, it["spin"], it["price"], now)
-        if alert and silent:
-            n["silent"] += 1
-            mark_alerted(db, it, now)
-            slog.info("seeded", spin=it["spin"], pct=it["pct"], price=it["price"], mrp=it["mrp"], title=it["name"][:60])
-        elif alert:
+        if alert:
             n["alerts"] += 1
             if send(message(it, sid, history)):
                 n["sent"] += 1
@@ -948,7 +941,7 @@ def run_once(db: sqlite3.Connection, client: Client | None = None, send=send_tel
     except Throttled as e:
         items, error = {}, str(e)
         slog.warn("im_pass_stopped", reason=error)
-    if silent and not error and items:
+    if first_pass and not error and items:
         db.execute("INSERT OR REPLACE INTO meta (k, v) VALUES ('seeded', ?)", (str(t0),))
         slog.info("im_seeded", items=len(items), deals=n["silent"])
     stats = dict(client.stats, items=len(items), **n, **report, secs=round(time.time() - t0), error=error,

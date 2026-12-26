@@ -122,7 +122,7 @@ check("dry run lists deals", st["deals"] > 0, True)
 check("dry run marks nothing as sent", db2.execute("select count(alerted_price) from items").fetchone()[0], 0)
 check("dry run does not seed", a.seeded(db2), False)
 st, sent = run(db2, FakeStore(cats, ["1", "2", "3", "4"]), mode="send")
-check("first live pass after a dry run is silent", len(sent), 0)
+check("first live pass sends eligible deals", len(sent) > 0, True)
 check("...and seeds", a.seeded(db2), True)
 
 print("\n== dry-run marks migration")
