@@ -36,3 +36,34 @@ def telegram_target(cfg: dict) -> tuple[str | None, str | None, str]:
     if cfg.get("IN_TELEGRAM_BOT_TOKEN") and cfg.get("IN_TELEGRAM_CHAT_ID"):
         return cfg["IN_TELEGRAM_BOT_TOKEN"], cfg["IN_TELEGRAM_CHAT_ID"], "in bot"
     return None, None, "none"
+
+def mirror_deal(token: str, primary: str, text: str, log) -> None:
+    """A secondary delivery failure must not cause another post to the primary."""
+    import httpx
+    import time
+
+    target = os.getenv("DEALS_SECOND_CHAT_ID", "").strip()
+    if not target or target == str(primary) or text.startswith("Zepto login expired:"):
+        return
+    for attempt in range(2):
+        try:
+            response = httpx.post(
+                f"https://api.telegram.org/bot{token}/sendMessage",
+                json={"chat_id": target, "text": text, "disable_web_page_preview": False},
+                timeout=15,
+            )
+            if response.status_code == 200:
+                log.info("secondary_deal_sent")
+                return
+            log.warn("secondary_deal_error", status=response.status_code)
+            if attempt or (response.status_code != 429 and response.status_code < 500):
+                return
+            delay = 5
+            if response.status_code == 429:
+                delay = int(response.json().get("parameters", {}).get("retry_after", delay))
+                if not 0 < delay <= 30:
+                    return
+            time.sleep(delay)
+        except Exception as exc:
+            log.warn("secondary_deal_error", error=type(exc).__name__)
+            return

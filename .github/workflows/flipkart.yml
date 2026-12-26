@@ -44,6 +44,7 @@ jobs:
       FLIPKART_COOKIE: ${{ secrets.FLIPKART_COOKIE }}
       IN_TELEGRAM_BOT_TOKEN: ${{ secrets.IN_TELEGRAM_BOT_TOKEN }}
       IN_TELEGRAM_CHAT_ID: ${{ secrets.IN_TELEGRAM_CHAT_ID }}
+      DEALS_SECOND_CHAT_ID: ${{ secrets.DEALS_SECOND_CHAT_ID }}
     outputs:
       open: ${{ steps.hours.outputs.open }}
     steps:

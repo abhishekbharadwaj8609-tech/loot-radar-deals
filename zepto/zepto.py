@@ -803,6 +803,7 @@ def send_telegram(text: str) -> bool:
             r = httpx.post(f"https://api.telegram.org/bot{tok}/sendMessage",
                            json={"chat_id": chat, "text": text, "disable_web_page_preview": False}, timeout=15)
             if r.status_code == 200:
+                telegram_keys.mirror_deal(tok, chat, text, slog)
                 return True
             slog.warn("zp_telegram_error", status=r.status_code, reply=r.text[:200])
             if r.status_code != 429 and r.status_code < 500:
