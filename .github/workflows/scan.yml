@@ -38,6 +38,7 @@ jobs:
         worker: [fresh, grocery, treats, munchies, beverages, personal, lifestyle, household, clearance]
     env:
       TZ: Asia/Kolkata
+      DEAL_CITY: Bengaluru
       WORKER: ${{ matrix.worker }}
       USE_BROWSER: "true"
       IM_GAP_S: "1"

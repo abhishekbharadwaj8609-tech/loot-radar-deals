@@ -76,15 +76,21 @@ jobs:
         if: steps.hours.outputs.open == 'true'
         run: google-chrome --version || playwright install --with-deps chromium
 
+      - name: Select scan city and price history
+        if: steps.hours.outputs.open == 'true'
+        env:
+          ONLY: ${{ inputs.only }}
+        run: python shared/cities.py flipkart
+
       - name: Download the Flipkart database
         if: steps.hours.outputs.open == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p data
-          if gh release download db-backup -p flipkart.db -D data --clobber -R "${{ github.repository }}"; then
-            ls -l data/flipkart.db
-          elif gh release view db-backup -R "${{ github.repository }}" --json assets --jq '.assets[].name' | grep -qx flipkart.db; then
+          if gh release download db-backup -p "$CITY_DB" -D data --clobber -R "${{ github.repository }}"; then
+            ls -l "data/$CITY_DB"
+          elif gh release view db-backup -R "${{ github.repository }}" --json assets --jq '.assets[].name' | grep -Fqx "$CITY_DB"; then
             echo "::error::flipkart.db exists but could not be downloaded: not scanning"; exit 1
           else
             echo "No Flipkart database yet: starting empty"
@@ -110,7 +116,7 @@ jobs:
         run: |
           gh release view db-backup >/dev/null 2>&1 || gh release create db-backup --title "Database backup" \
             --notes "Shared databases, replaced after every scan."
-          gh release upload db-backup data/flipkart.db --clobber
+          gh release upload db-backup "data/$CITY_DB" --clobber
 
   # Like Instamart and Amazon Now, each run dispatches the next at :15:30/:45:30 IST.
   # Keeps chaining overnight even when `scan` exits green in ~15s (00:30-06:00 IST), because GitHub cron

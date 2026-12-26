@@ -35,6 +35,7 @@ jobs:
       contents: write      # keeps the database as a release file
     env:
       TZ: Asia/Kolkata
+      DEAL_CITY: Bengaluru
       WORKER: amazon
       AZ_MODE: ${{ vars.AZ_MODE || 'log' }}
       AZ_ALERT_PCT: ${{ vars.AZ_ALERT_PCT || '70' }}

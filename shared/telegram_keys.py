@@ -37,6 +37,13 @@ def telegram_target(cfg: dict) -> tuple[str | None, str | None, str]:
         return cfg["IN_TELEGRAM_BOT_TOKEN"], cfg["IN_TELEGRAM_CHAT_ID"], "in bot"
     return None, None, "none"
 
+def city_label(text: str) -> str:
+    city = os.getenv("DEAL_CITY", "").strip()
+    if not city or text.startswith("Zepto login expired:"):
+        return text
+    return f"📍 {city}  ·  #{city.replace(' ', '')}Deals\n\n{text}"
+
+
 def mirror_deal(token: str, primary: str, text: str, log) -> None:
     """A secondary delivery failure must not cause another post to the primary."""
     import httpx

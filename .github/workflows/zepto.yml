@@ -49,14 +49,19 @@ jobs:
       - name: Check Google Chrome (Zepto's bot check refuses Playwright's own Chromium)
         run: google-chrome --version
 
+      - name: Select scan city and price history
+        env:
+          ONLY: ${{ inputs.only }}
+        run: python shared/cities.py zepto
+
       - name: Download the Zepto database
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p data
-          if gh release download db-backup -p zepto.db -D data --clobber -R "${{ github.repository }}"; then
-            ls -l data/zepto.db
-          elif gh release view db-backup -R "${{ github.repository }}" --json assets --jq '.assets[].name' | grep -qx zepto.db; then
+          if gh release download db-backup -p "$CITY_DB" -D data --clobber -R "${{ github.repository }}"; then
+            ls -l "data/$CITY_DB"
+          elif gh release view db-backup -R "${{ github.repository }}" --json assets --jq '.assets[].name' | grep -Fqx "$CITY_DB"; then
             echo "::error::zepto.db exists but could not be downloaded: not scanning"; exit 1
           else
             echo "No Zepto database yet: starting empty"
@@ -83,4 +88,4 @@ jobs:
         run: |
           gh release view db-backup >/dev/null 2>&1 || gh release create db-backup --title "Database backup" \
             --notes "Shared databases, replaced after every scan."
-          gh release upload db-backup data/zepto.db --clobber
+          gh release upload db-backup "data/$CITY_DB" --clobber

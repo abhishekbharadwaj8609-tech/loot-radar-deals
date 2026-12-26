@@ -729,6 +729,7 @@ def send_telegram(text: str) -> bool:
     if MODE != "send" or not (tok and chat):
         slog.info("az_telegram_off", mode=MODE, configured=bool(tok and chat), text=text[:300])
         return MODE != "send"
+    text = telegram_keys.city_label(text)
     for attempt in range(2):
         try:
             r = httpx.post(f"https://api.telegram.org/bot{tok}/sendMessage",
